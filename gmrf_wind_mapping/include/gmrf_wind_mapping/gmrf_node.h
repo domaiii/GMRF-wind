@@ -23,8 +23,10 @@
 // Services
 #include "gmrf_msgs/srv/wind_estimation.hpp"
 #include "gmrf_msgs/srv/add_wind_observation.hpp"
+#include "gmrf_msgs/srv/clear_observations.hpp"
 using WindEstimation = gmrf_msgs::srv::WindEstimation;
 using AddWindObservation = gmrf_msgs::srv::AddWindObservation;
+using ClearObservations = gmrf_msgs::srv::ClearObservations;
 
 // Cgmrf class (ROS2 Node)
 class Cgmrf : public rclcpp::Node
@@ -36,6 +38,7 @@ public:
     void publishMaps();
     bool get_wind_value_srv(WindEstimation::Request::SharedPtr req, WindEstimation::Response::SharedPtr res);
     bool add_wind_observation_srv(AddWindObservation::Request::SharedPtr req, AddWindObservation::Response::SharedPtr res);
+    bool clear_observations_srv(ClearObservations::Request::SharedPtr req, ClearObservations::Response::SharedPtr res);
     double exec_freq;
     bool module_init;
     bool verbose;
@@ -71,6 +74,7 @@ protected:
     double GMRF_lambdaPrior_obstacles;         // Weight for wind close to obstacles prior -->cells close to obstacles has only tangencial wind
     double observation_var_wind_speed;         // Variance of the wind speed measurement (m/s)^2
     double observation_var_wind_direction;     // Variance of the wind direction measurement (rad)^2
+    int num_iterations_MAP;                    // Maximum number of MAP/Picard iterations
     
     // Variables
     tf2_ros::Buffer::SharedPtr tf_buffer;

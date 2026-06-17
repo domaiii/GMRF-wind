@@ -49,6 +49,7 @@ Cgmrf::Cgmrf()
     GMRF_lambdaPrior_mass_conservation = declare_parameter<double>("GMRF_lambdaPrior_mass_conservation", 100.0);
     GMRF_lambdaPrior_diffusion = declare_parameter<double>("GMRF_lambdaPrior_diffusion", 100.0);
     GMRF_lambdaPrior_obstacles = declare_parameter<double>("GMRF_lambdaPrior_obstacles", 10.0);
+    num_iterations_MAP = declare_parameter<int>("num_iterations_MAP", 25);
 
     // Observation variances (Gaussian likelihood)
     observation_var_wind_speed = declare_parameter<double>("observation_var_wind_speed", 0.0001);           // Variance of the wind speed measurement (m/s)^2
@@ -307,10 +308,9 @@ void Cgmrf::update()
     GMRF_lambdaPrior_mass_conservation = get_parameter("GMRF_lambdaPrior_mass_conservation").as_double();
     GMRF_lambdaPrior_diffusion = get_parameter("GMRF_lambdaPrior_diffusion").as_double();
     GMRF_lambdaPrior_obstacles = get_parameter("GMRF_lambdaPrior_obstacles").as_double();
+    num_iterations_MAP = get_parameter("num_iterations_MAP").as_int();
     my_map->update_lambdas(GMRF_lambdaPrior_advection, GMRF_lambdaPrior_mass_conservation, GMRF_lambdaPrior_diffusion, GMRF_lambdaPrior_obstacles);
 
-    // Update GMRF estimation
-     my_map->MAP_estimation_GMRF();
 }
 
 
@@ -321,6 +321,12 @@ bool Cgmrf::get_wind_value_srv(WindEstimation::Request::SharedPtr req, WindEstim
         RCLCPP_ERROR(get_logger(), "Trying to query GMRF wind, but it is not initialized yet (probably has not received the occupancy map)");
         return false;
     }
+
+    const auto estimation_start = std::chrono::steady_clock::now();
+    my_map->MAP_estimation_GMRF(num_iterations_MAP);
+    const auto estimation_end = std::chrono::steady_clock::now();
+    res->estimation_runtime_sec =
+        std::chrono::duration<double>(estimation_end - estimation_start).count();
 
     Eigen::Vector2i dimensions = my_map->map_size();
     res->map_width = dimensions.x();
@@ -381,6 +387,41 @@ bool Cgmrf::add_wind_observation_srv(AddWindObservation::Request::SharedPtr req,
     return true;
 }
 
+bool Cgmrf::clear_observations_srv(ClearObservations::Request::SharedPtr req, ClearObservations::Response::SharedPtr res)
+{
+    (void)req;
+
+    if (!module_init)
+    {
+        RCLCPP_ERROR(get_logger(), "Trying to clear GMRF observations, but it is not initialized yet (probably has not received the occupancy map)");
+        res->success = false;
+        return false;
+    }
+
+    try
+    {
+        std::vector<int> obs_idx_before;
+        std::vector<int> obs_idx_after;
+        my_map->getObservationsIdx(obs_idx_before);
+        my_map->clearObservations_GMRF();
+        my_map->clearEstimation();
+        my_map->getObservationsIdx(obs_idx_after);
+        RCLCPP_INFO(
+            get_logger(),
+            "ClearObservations reset observation memory from %zu to %zu",
+            obs_idx_before.size(),
+            obs_idx_after.size()
+        );
+        res->success = true;
+        return true;
+    }
+    catch (const std::exception& e)
+    {
+        RCLCPP_ERROR(get_logger(), "Failed to clear GMRF observations: %s", e.what());
+        res->success = false;
+        return false;
+    }
+}
 
 //-----------------------------------------------------------------------------
 //                                    MAIN
@@ -398,6 +439,9 @@ int main(int argc, char** argv)
 
     // Create and Offer the WindEstimation service
     auto service = my_gmrf_map->create_service<WindEstimation>("WindEstimation", std::bind(&Cgmrf::get_wind_value_srv, my_gmrf_map.get(), _1, _2));
+
+    // Create and Offer the ClearObservations service
+    auto clear_service = my_gmrf_map->create_service<ClearObservations>("ClearObservations", std::bind(&Cgmrf::clear_observations_srv, my_gmrf_map.get(), _1, _2));
 
     // Main loop
     RCLCPP_INFO(my_gmrf_map->get_logger(), "[gmrf-wind] MAIN LOOP....");

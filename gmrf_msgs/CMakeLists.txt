@@ -8,6 +8,7 @@ find_package(rosidl_default_generators REQUIRED)
 rosidl_generate_interfaces(${PROJECT_NAME}
     srv/WindEstimation.srv
     srv/AddWindObservation.srv
+    srv/ClearObservations.srv
     DEPENDENCIES std_msgs
 )
 

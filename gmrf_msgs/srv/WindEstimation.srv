@@ -7,3 +7,4 @@ float64[] v
 float64[] var_u
 float64[] var_v
 float64[] cov_uv
+float64 estimation_runtime_sec

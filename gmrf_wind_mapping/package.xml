@@ -13,7 +13,8 @@
   <buildtool_depend>ament_cmake</buildtool_depend>
     
   <!-- Dependencies needed to compile this package. -->
-  <build_depend>roscpp</build_depend>
+  <build_depend>rclcpp</build_depend>
+  <build_depend>angles</build_depend>
   <build_depend>gmrf_msgs</build_depend>
   <build_depend>std_msgs</build_depend>
   <build_depend>geometry_msgs</build_depend>  
@@ -21,9 +22,11 @@
   <build_depend>visualization_msgs</build_depend>
   <build_depend>olfaction_msgs</build_depend>
   <build_depend>image_transport</build_depend>
-  <build_depend>opencv2</build_depend>
+  <build_depend>libopencv-dev</build_depend>
   <build_depend>eigen</build_depend>
   <build_depend>tf2_geometry_msgs</build_depend>
+  <depend>libboost-dev</depend>
+  <depend>libceres-dev</depend>
 
   <export>
     <build_type>ament_cmake</build_type>
